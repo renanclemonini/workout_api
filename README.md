@@ -29,17 +29,13 @@ cd workout_api
 ### 2. Suba a aplicação com Docker
 ```bash
 # Build e inicia os containers (banco de dados + API)
+# As migrations são executadas automaticamente no startup
 docker-compose up --build
 ```
 
-### 3. Execute as migrations do banco de dados
+✅ **Pronto!** A aplicação já está rodando com o banco de dados configurado e tabelas criadas.
 
-Em outro terminal, rode:
-```bash
-docker-compose exec api alembic upgrade head
-```
-
-### 4. Acesse a aplicação
+### 3. Acesse a aplicação
 
 - **API Docs (Swagger)**: http://localhost:8000/docs
 - **API ReDoc**: http://localhost:8000/redoc
@@ -68,13 +64,16 @@ docker-compose down
 # Parar e remover volumes (limpa o banco de dados)
 docker-compose down -v
 
+# Reiniciar (migrations rodam automaticamente)
+docker-compose restart api
+
 # Entrar no container da API
 docker-compose exec api bash
 
-# Criar nova migration
+# Criar nova migration (dentro do container)
 docker-compose exec api alembic revision --autogenerate -m "nome_da_migration"
 
-# Aplicar migrations
+# Aplicar migrations manualmente (se necessário)
 docker-compose exec api alembic upgrade head
 
 # Reverter última migration
@@ -158,14 +157,35 @@ workout_api/
 ├── alembic/               # Migrations do banco
 ├── docker-compose.yml     # Configuração Docker Compose
 ├── Dockerfile             # Imagem Docker da API
+├── entrypoint.sh          # Script de inicialização (roda migrations)
 ├── pyproject.toml         # Dependências Poetry
 └── README.md
 ```
 
+## 🔄 Como as Migrations Funcionam
+
+As migrations do banco de dados são executadas **automaticamente** quando o container da API inicia, através do script `entrypoint.sh`:
+
+1. Container inicia
+2. Script executa `alembic upgrade head`
+3. Tabelas são criadas/atualizadas
+4. Aplicação FastAPI inicia
+
+Você só precisa criar novas migrations quando fizer alterações nos models:
+```bash
+docker-compose exec api alembic revision --autogenerate -m "descricao_da_mudanca"
+docker-compose restart api  # Aplica automaticamente
+```
+
 ## 🐛 Troubleshooting
 
-### Erro: "relation does not exist"
-Execute as migrations:
+### Migrations não executaram
+Reinicie o container para forçar a execução:
+```bash
+docker-compose restart api
+```
+
+Ou execute manualmente:
 ```bash
 docker-compose exec api alembic upgrade head
 ```
@@ -174,10 +194,12 @@ docker-compose exec api alembic upgrade head
 Mude a porta no `docker-compose.yml` ou mate o processo que está usando a porta:
 ```bash
 # Ver o que está usando a porta 8000
-lsof -i :8000
+lsof -i :8000  # Linux/Mac
+netstat -ano | findstr :8000  # Windows
 
 # Matar o processo
-kill -9 <PID>
+kill -9 <PID>  # Linux/Mac
+taskkill /PID <PID> /F  # Windows
 ```
 
 ### Erro de conexão com o banco
@@ -189,6 +211,15 @@ docker-compose ps
 Reinicie os containers:
 ```bash
 docker-compose down
+docker-compose up --build
+```
+
+### Resetar completamente o banco
+```bash
+# Remove tudo (containers, volumes, dados)
+docker-compose down -v
+
+# Sobe novamente (recria tudo do zero)
 docker-compose up --build
 ```
 
