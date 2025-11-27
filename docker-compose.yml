@@ -7,3 +7,37 @@ services:
       POSTGRES_DB: workout
     ports:
       - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - workout_api
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workout"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: workout_api
+    environment:
+      DB_URL : postgresql+asyncpg://workout:workout@db:5432/workout
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    networks:
+      - workout_api
+    restart: on-failure
+
+networks:
+  workout_api:
+    driver: bridge
+
+volumes:
+  postgres_data:

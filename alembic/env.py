@@ -1,4 +1,5 @@
 import asyncio
+import os
 from logging.config import fileConfig
 
 from sqlalchemy import pool
@@ -10,6 +11,11 @@ from workout_api.contrib.models import BaseModel
 from workout_api.contrib.repository.models import *
 
 config = context.config
+
+db_url = os.getenv(
+    "DB_URL", "postgresql+asyncpg://workout:workout@localhost:5433/workout"
+)
+config.set_main_option("sqlalchemy.url", db_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
